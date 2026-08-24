@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net7.0;net9.0</TargetFrameworks>
+    <PackageId>Common.Caching.Abstractions</PackageId>
+    <Description>Cache technology independent contracts for the Common.Caching library. Contains ICacheService and CacheOptions, with no provider dependencies.</Description>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
