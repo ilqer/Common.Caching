@@ -2,9 +2,12 @@
 
   <PropertyGroup>
     <Authors>Altay İlker Yiğitel</Authors>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <PackageTags>cache;caching;cache-aside;memory-cache;redis</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/ilqer/Common.Caching</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ilqer/Common.Caching</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
 
   <ItemGroup>

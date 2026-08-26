@@ -63,16 +63,54 @@ builder.Services.AddCommonMemoryCaching(options =>
 taking a `TimeSpan`, to override it for a single call.
 
 `MaxEntries` is memory only. Redis is bounded by the `maxmemory` setting on the Redis server, so
-`AddCommonRedisCaching` throws if you set it.
+it is not part of `RedisOptions` at all.
 
 ## Switching to Redis
 
 ```csharp
-builder.Services.AddCommonRedisCaching("localhost:6379");
+builder.Services.AddCommonRedisCaching(builder.Configuration.GetSection("RedisOptions"));
 ```
 
 That single line is the whole migration. Every class that depends on `ICacheService` stays exactly
 as it is, because none of them ever knew which provider was behind the interface.
+
+## Configuring Redis
+
+```json
+"RedisOptions": {
+  "Password": "",
+  "AllowAdmin": true,
+  "Ssl": false,
+  "KeepAlive": 180,
+  "AbortOnConnectFail": false,
+  "ConnectTimeout": 5000,
+  "ConnectRetry": 60,
+  "PoolSize": 5,
+  "SyncTimeout": 5000,
+  "AsyncTimeout": 5000,
+  "Database": 0,
+  "Hosts": [
+    { "Host": "localhost", "Port": "6379" }
+  ]
+}
+```
+
+Every key is optional. With no section at all the defaults above apply, which means **no password
+and `localhost:6379`**. An empty `Password` is sent as no password rather than as an empty one.
+Listing more than one entry in `Hosts` registers every endpoint, which is how you point at a
+replica set.
+
+`InstanceName` is not in the sample above because it is unset by default. Set it to prefix every
+key, for example `"InstanceName": "sampleapi:"` when the Redis server is shared with another
+application.
+
+`PoolSize` is bound and validated but currently unused: `Microsoft.Extensions.Caching.StackExchangeRedis`
+multiplexes over a single connection. It is accepted so existing configuration files bind without
+changes.
+
+There are two other overloads. `AddCommonRedisCaching(options => ...)` configures in code with no
+`IConfiguration`, and `AddCommonRedisCaching("localhost:6379")` takes a raw StackExchange.Redis
+connection string.
 
 ```
 docker run -d --name redis -p 6379:6379 redis:7-alpine
