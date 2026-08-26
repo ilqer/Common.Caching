@@ -1,23 +1,26 @@
+using Common.Caching.Abstractions;
 using Common.Caching.SampleApi.Services;
+using Microsoft.Extensions.Options;
 
 namespace Common.Caching.SampleApi.Extras;
 
 public sealed class CacheWarmupWorker : BackgroundService
 {
-    private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
-
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly ILogger<CacheWarmupWorker> _logger;
     private readonly bool _isEnabled;
+    private readonly TimeSpan _refreshInterval;
 
     public CacheWarmupWorker(
         IServiceScopeFactory serviceScopeFactory,
         ILogger<CacheWarmupWorker> logger,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IOptions<CacheOptions> cacheOptions)
     {
         _serviceScopeFactory = serviceScopeFactory;
         _logger = logger;
         _isEnabled = configuration.GetValue<bool>("CacheWarmup:Enabled");
+        _refreshInterval = cacheOptions.Value.DefaultExpiration / 2;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -37,9 +40,10 @@ public sealed class CacheWarmupWorker : BackgroundService
 
                 await productService.WarmUpAsync(stoppingToken);
 
-                _logger.LogInformation("Cache warm-up completed.");
+                _logger.LogInformation(
+                    "Cache warm-up completed. Next run in {RefreshInterval}.", _refreshInterval);
 
-                await Task.Delay(RefreshInterval, stoppingToken);
+                await Task.Delay(_refreshInterval, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -49,7 +53,7 @@ public sealed class CacheWarmupWorker : BackgroundService
             {
                 _logger.LogError(exception, "Cache warm-up failed.");
 
-                await Task.Delay(RefreshInterval, CancellationToken.None);
+                await Task.Delay(_refreshInterval, CancellationToken.None);
             }
         }
     }

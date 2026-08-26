@@ -4,11 +4,15 @@ A small caching library for .NET that hides *which* cache technology you use.
 
 ## Install
 
+Pick a provider. You only need that one package — it brings `Common.Caching.Abstractions` with it.
+
 ```
 dotnet add package Common.Caching.Memory
 ```
 
-You only need this one package. It brings `Common.Caching.Abstractions` with it.
+```
+dotnet add package Common.Caching.Redis
+```
 
 ## Usage
 
@@ -57,6 +61,28 @@ builder.Services.AddCommonMemoryCaching(options =>
 
 `DefaultExpiration` defaults to 5 minutes. `SetAsync` and `GetOrCreateAsync` also have overloads
 taking a `TimeSpan`, to override it for a single call.
+
+`MaxEntries` is memory only. Redis is bounded by the `maxmemory` setting on the Redis server, so
+`AddCommonRedisCaching` throws if you set it.
+
+## Switching to Redis
+
+```csharp
+builder.Services.AddCommonRedisCaching("localhost:6379");
+```
+
+That single line is the whole migration. Every class that depends on `ICacheService` stays exactly
+as it is, because none of them ever knew which provider was behind the interface.
+
+```
+docker run -d --name redis -p 6379:6379 redis:7-alpine
+```
+
+Two things behave differently once the cache lives in another process:
+
+- Values travel as UTF-8 JSON, so anything you cache has to be serializable.
+- `GetAsync` hands back a fresh copy rather than the instance you stored, so mutating what you read
+  can no longer corrupt the cache for everyone else.
 
 `MaxEntries` caps how many items the cache may hold. Leave it unset and the cache grows without
 limit. When it is full, `IMemoryCache` evicts on its own — expired entries first, then low priority
