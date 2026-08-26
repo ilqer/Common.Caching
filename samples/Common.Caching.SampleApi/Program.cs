@@ -10,7 +10,7 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddCommonRedisCaching(
-    builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379",
+    builder.Configuration.GetSection("RedisOptions"),
     options => options.DefaultExpiration = TimeSpan.FromSeconds(30));
 
 builder.Services.AddSingleton<IProductRepository, InMemoryProductRepository>();
