@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Common.Caching.Abstractions\Common.Caching.Abstractions.csproj" />
-    <ProjectReference Include="..\..\src\Common.Caching.Memory\Common.Caching.Memory.csproj" />
+    <ProjectReference Include="..\..\src\Common.Caching.Redis\Common.Caching.Redis.csproj" />
   </ItemGroup>
 
 </Project>
