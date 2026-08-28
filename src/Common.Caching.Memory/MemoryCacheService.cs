@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Common.Caching.Abstractions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
@@ -7,9 +8,10 @@ namespace Common.Caching.Memory;
 public sealed class MemoryCacheService : ICacheService
 {
     private readonly IMemoryCache _cache;
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _keyLocks = new();
     private readonly TimeSpan _defaultExpiration;
 
-    public MemoryCacheService(IMemoryCache cache, IOptions<CacheOptions> options)
+    public MemoryCacheService(IMemoryCache cache, IOptions<MemoryOptions> options)
     {
         _cache = cache;
         _defaultExpiration = options.Value.DefaultExpiration;
@@ -81,9 +83,34 @@ public sealed class MemoryCacheService : ICacheService
             return cached;
         }
 
-        var value = await factory(cancellationToken);
-        _cache.Set(key, value, CreateEntryOptions(expiration));
-        return value;
+        var keyLock = _keyLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await keyLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (_cache.TryGetValue(key, out T? existing) && existing is not null)
+            {
+                return existing;
+            }
+
+            var value = await factory(cancellationToken);
+
+            if (value is not null)
+            {
+                _cache.Set(key, value, CreateEntryOptions(expiration));
+            }
+
+            return value;
+        }
+        finally
+        {
+            keyLock.Release();
+
+            if (keyLock.CurrentCount == 1)
+            {
+                _keyLocks.TryRemove(key, out _);
+            }
+        }
     }
 
     private static MemoryCacheEntryOptions CreateEntryOptions(TimeSpan expiration)

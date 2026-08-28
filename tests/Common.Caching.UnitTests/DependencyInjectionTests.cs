@@ -31,7 +31,7 @@ public class DependencyInjectionTests
         services.AddCommonMemoryCaching(options => options.DefaultExpiration = TimeSpan.FromMinutes(10));
         var provider = services.BuildServiceProvider();
 
-        var options = provider.GetRequiredService<IOptions<CacheOptions>>().Value;
+        var options = provider.GetRequiredService<IOptions<MemoryOptions>>().Value;
 
         Assert.Equal(TimeSpan.FromMinutes(10), options.DefaultExpiration);
     }

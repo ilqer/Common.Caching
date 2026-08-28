@@ -9,7 +9,7 @@ public class MemoryCacheServiceTests
 {
     private static MemoryCacheService CreateSut(TimeSpan? defaultExpiration = null)
     {
-        var options = Options.Create(new CacheOptions
+        var options = Options.Create(new MemoryOptions
         {
             DefaultExpiration = defaultExpiration ?? TimeSpan.FromMinutes(5)
         });

@@ -1,4 +1,4 @@
-using Common.Caching.Redis;
+using Common.Caching.Memory;
 using Common.Caching.SampleApi.Data;
 using Common.Caching.SampleApi.Endpoints;
 using Common.Caching.SampleApi.Extras;
@@ -9,9 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddCommonRedisCaching(
-    builder.Configuration.GetSection("RedisOptions"),
-    options => options.DefaultExpiration = TimeSpan.FromSeconds(30));
+builder.Services.AddCommonMemoryCaching(options =>
+{
+    options.DefaultExpiration = TimeSpan.FromSeconds(30);
+    options.MaxEntries = 1024;
+});
 
 builder.Services.AddSingleton<IProductRepository, InMemoryProductRepository>();
 builder.Services.AddSingleton<CacheStatistics>();
