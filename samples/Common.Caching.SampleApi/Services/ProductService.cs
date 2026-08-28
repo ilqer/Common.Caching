@@ -28,27 +28,28 @@ public sealed class ProductService : IProductService
     {
         var cacheKey = BuildCacheKey(id);
         var stopwatch = Stopwatch.StartNew();
+        var servedFromCache = true;
 
-        var cachedProduct = await _cacheService.GetAsync<Product>(cacheKey, cancellationToken);
-
-        if (cachedProduct is not null)
-        {
-            stopwatch.Stop();
-            _cacheStatistics.RecordHit();
-            _cacheStatistics.RecordDuration(stopwatch.Elapsed);
-
-            return cachedProduct;
-        }
-
-        var product = await _productRepository.GetByIdAsync(id, cancellationToken);
-
-        if (product is not null)
-        {
-            await _cacheService.SetAsync(cacheKey, product, cancellationToken);
-        }
+        var product = await _cacheService.GetOrCreateAsync<Product?>(
+            cacheKey,
+            async token =>
+            {
+                servedFromCache = false;
+                return await _productRepository.GetByIdAsync(id, token);
+            },
+            cancellationToken);
 
         stopwatch.Stop();
-        _cacheStatistics.RecordMiss();
+
+        if (servedFromCache)
+        {
+            _cacheStatistics.RecordHit();
+        }
+        else
+        {
+            _cacheStatistics.RecordMiss();
+        }
+
         _cacheStatistics.RecordDuration(stopwatch.Elapsed);
 
         return product;

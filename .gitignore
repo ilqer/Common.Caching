@@ -10,3 +10,4 @@ obj/
 localfeed/
 
 .DS_Store
+BenchmarkDotNet.Artifacts/

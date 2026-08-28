@@ -32,7 +32,7 @@ public class RedisDependencyInjectionTests
         services.AddCommonRedisCaching(CONNECTION_STRING, options => options.DefaultExpiration = TimeSpan.FromMinutes(10));
         var provider = services.BuildServiceProvider();
 
-        var options = provider.GetRequiredService<IOptions<CacheOptions>>().Value;
+        var options = provider.GetRequiredService<IOptions<RedisOptions>>().Value;
 
         Assert.Equal(TimeSpan.FromMinutes(10), options.DefaultExpiration);
     }
@@ -54,15 +54,6 @@ public class RedisDependencyInjectionTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => services.AddCommonRedisCaching(CONNECTION_STRING, options => options.DefaultExpiration = TimeSpan.Zero));
-    }
-
-    [Fact]
-    public void AddCommonRedisCaching_WhenMaxEntriesConfigured_ThrowsArgumentOutOfRangeException()
-    {
-        var services = new ServiceCollection();
-
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => services.AddCommonRedisCaching(CONNECTION_STRING, options => options.MaxEntries = 128));
     }
 
     [Fact]

@@ -1,9 +1,9 @@
+using Common.Caching.Abstractions;
+
 namespace Common.Caching.Redis;
 
-public sealed class RedisOptions
+public sealed class RedisOptions : CacheOptions
 {
-    public TimeSpan DefaultExpiration { get; set; } = TimeSpan.FromMinutes(5);
-
     public string Password { get; set; } = string.Empty;
 
     public bool AllowAdmin { get; set; } = true;
@@ -27,6 +27,18 @@ public sealed class RedisOptions
     public int Database { get; set; }
 
     public string? InstanceName { get; set; }
+
+    public int FailureThreshold { get; set; } = 5;
+
+    public TimeSpan BreakDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    public long? MaxValueSizeBytes { get; set; }
+
+    public TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    public TimeSpan LockRetryDelay { get; set; } = TimeSpan.FromMilliseconds(50);
+
+    public int LockRetryCount { get; set; } = 40;
 
     public IList<RedisHost> Hosts { get; set; } = new List<RedisHost>();
 }

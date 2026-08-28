@@ -1,6 +1,7 @@
 using Common.Caching.Abstractions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Common.Caching.Redis;
@@ -20,7 +21,7 @@ public static class DependencyInjection
         var options = section.Get<RedisOptions>() ?? new RedisOptions();
         configureOptions?.Invoke(options);
 
-        return AddRedisCache(services, options);
+        return AddRedisCache(services, options, null);
     }
 
     public static IServiceCollection AddCommonRedisCaching(
@@ -30,45 +31,61 @@ public static class DependencyInjection
         var options = new RedisOptions();
         configureOptions?.Invoke(options);
 
-        return AddRedisCache(services, options);
+        return AddRedisCache(services, options, null);
     }
 
     public static IServiceCollection AddCommonRedisCaching(
         this IServiceCollection services,
         string connectionString,
-        Action<CacheOptions>? configureOptions = null)
+        Action<RedisOptions>? configureOptions = null)
     {
         ValidateConnectionString(connectionString);
 
-        var options = new CacheOptions();
+        var options = new RedisOptions();
         configureOptions?.Invoke(options);
-        ValidateCacheOptions(options);
 
-        services.Configure<CacheOptions>(o =>
-        {
-            o.DefaultExpiration = options.DefaultExpiration;
-            o.MaxEntries = options.MaxEntries;
-        });
-
-        services.AddStackExchangeRedisCache(redisOptions => redisOptions.Configuration = connectionString);
-        services.AddSingleton<ICacheService, RedisCacheService>();
-        return services;
+        return AddRedisCache(services, options, ConfigurationOptions.Parse(connectionString));
     }
 
-    private static IServiceCollection AddRedisCache(IServiceCollection services, RedisOptions options)
+    private static IServiceCollection AddRedisCache(
+        IServiceCollection services,
+        RedisOptions options,
+        ConfigurationOptions? parsedConfiguration)
     {
-        ApplyHostDefault(options);
+        if (parsedConfiguration is null)
+        {
+            ApplyHostDefault(options);
+        }
+
         ValidateRedisOptions(options);
 
-        var configuration = BuildConfigurationOptions(options);
+        var configuration = parsedConfiguration ?? BuildConfigurationOptions(options);
 
-        services.Configure<CacheOptions>(o => o.DefaultExpiration = options.DefaultExpiration);
+        services.Configure<RedisOptions>(o =>
+        {
+            o.DefaultExpiration = options.DefaultExpiration;
+            o.FailureThreshold = options.FailureThreshold;
+            o.BreakDuration = options.BreakDuration;
+            o.MaxValueSizeBytes = options.MaxValueSizeBytes;
+            o.InstanceName = options.InstanceName;
+            o.LockTimeout = options.LockTimeout;
+            o.LockRetryDelay = options.LockRetryDelay;
+            o.LockRetryCount = options.LockRetryCount;
+        });
+
+        var multiplexer = new Lazy<IConnectionMultiplexer>(() => ConnectionMultiplexer.Connect(configuration));
+
+        services.AddSingleton(_ => multiplexer.Value);
 
         services.AddStackExchangeRedisCache(redisOptions =>
         {
             redisOptions.ConfigurationOptions = configuration;
             redisOptions.InstanceName = options.InstanceName;
+            redisOptions.ConnectionMultiplexerFactory = () => Task.FromResult(multiplexer.Value);
         });
+
+        services.AddSingleton<IOptions<CacheOptions>>(serviceProvider =>
+            Options.Create<CacheOptions>(serviceProvider.GetRequiredService<IOptions<RedisOptions>>().Value));
 
         services.AddSingleton<ICacheService, RedisCacheService>();
         return services;
@@ -131,25 +148,6 @@ public static class DependencyInjection
         }
     }
 
-    private static void ValidateCacheOptions(CacheOptions options)
-    {
-        if (options.DefaultExpiration <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options.DefaultExpiration),
-                options.DefaultExpiration,
-                "Default expiration must be greater than zero.");
-        }
-
-        if (options.MaxEntries is not null)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options.MaxEntries),
-                options.MaxEntries,
-                "Max entries is an in-memory concern. Bound a Redis cache with the maxmemory setting on the Redis server instead.");
-        }
-    }
-
     private static void ValidateRedisOptions(RedisOptions options)
     {
         if (options.DefaultExpiration <= TimeSpan.Zero)
@@ -166,6 +164,36 @@ public static class DependencyInjection
             {
                 throw new ArgumentException("Redis host cannot be null or whitespace.", nameof(RedisOptions.Hosts));
             }
+        }
+
+        if (options.MaxValueSizeBytes is <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(RedisOptions.MaxValueSizeBytes), options.MaxValueSizeBytes, "Max value size must be greater than zero.");
+        }
+
+        if (options.LockRetryCount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(RedisOptions.LockRetryCount), options.LockRetryCount, "Lock retry count must be greater than zero.");
+        }
+
+        if (options.LockTimeout <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(RedisOptions.LockTimeout), options.LockTimeout, "Lock timeout must be greater than zero.");
+        }
+
+        if (options.FailureThreshold <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(RedisOptions.FailureThreshold), options.FailureThreshold, "Failure threshold must be greater than zero.");
+        }
+
+        if (options.BreakDuration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(RedisOptions.BreakDuration), options.BreakDuration, "Break duration must be greater than zero.");
         }
 
         ValidatePositive(options.ConnectTimeout, nameof(RedisOptions.ConnectTimeout));

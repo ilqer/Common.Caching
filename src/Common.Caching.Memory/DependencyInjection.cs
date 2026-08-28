@@ -1,5 +1,6 @@
 using Common.Caching.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Common.Caching.Memory;
 
@@ -7,24 +8,27 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddCommonMemoryCaching(
         this IServiceCollection services,
-        Action<CacheOptions>? configureOptions = null)
+        Action<MemoryOptions>? configureOptions = null)
     {
-        var options = new CacheOptions();
+        var options = new MemoryOptions();
         configureOptions?.Invoke(options);
         ValidateOptions(options);
 
-        services.Configure<CacheOptions>(o =>
+        services.Configure<MemoryOptions>(o =>
         {
             o.DefaultExpiration = options.DefaultExpiration;
             o.MaxEntries = options.MaxEntries;
         });
 
         services.AddMemoryCache(memoryCacheOptions => memoryCacheOptions.SizeLimit = options.MaxEntries);
+        services.AddSingleton<IOptions<CacheOptions>>(serviceProvider =>
+            Options.Create<CacheOptions>(serviceProvider.GetRequiredService<IOptions<MemoryOptions>>().Value));
+
         services.AddSingleton<ICacheService, MemoryCacheService>();
         return services;
     }
 
-    private static void ValidateOptions(CacheOptions options)
+    private static void ValidateOptions(MemoryOptions options)
     {
         if (options.DefaultExpiration <= TimeSpan.Zero)
         {

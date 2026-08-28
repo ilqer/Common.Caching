@@ -12,7 +12,7 @@ public class RedisCacheServiceTests
 
     private static RedisCacheService CreateSut(TimeSpan? defaultExpiration = null)
     {
-        var options = Options.Create(new CacheOptions
+        var options = Options.Create(new RedisOptions
         {
             DefaultExpiration = defaultExpiration ?? TimeSpan.FromMinutes(5)
         });

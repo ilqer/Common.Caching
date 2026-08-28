@@ -33,7 +33,7 @@ public class RedisCacheServiceFallbackTests
     }
 
     private static RedisCacheService CreateSut() =>
-        new(new UnreachableDistributedCache(), Options.Create(new CacheOptions()));
+        new(new UnreachableDistributedCache(), Options.Create(new RedisOptions()));
 
     [Fact]
     public async Task GetAsync_WhenRedisIsUnreachable_ReturnsNullInsteadOfThrowing()
